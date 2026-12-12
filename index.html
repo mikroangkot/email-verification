@@ -47,7 +47,7 @@
             text-align: center;
             background-color: #1e293b;
             border-bottom: 1px solid #334155;
-            padding-bottom: 5px;
+            padding: 20px 10px 16px 10px;
         }
         .logo-img {
             display: block;
@@ -172,13 +172,16 @@
         <tr>
             <td align="center">
                 <table class="email-content" role="presentation" border="0" cellpadding="0" cellspacing="0">
+                    <!-- Header: Logo & Nama -->
                     <tr>
                         <td class="email-header">
                             <img src="https://cdn.jsdelivr.net/gh/mikroangkot/assets/images/icons/tj.gif" alt="Logo" class="logo-img" width="170" height="170">
                             <a href="#!" class="logo">MIKRO<span>ANGKOT</span></a>
                         </td>
                     </tr>
-                    <tr>
+
+                    <!-- Body Konten (Disembunyikan jika dibuka tanpa token/sesi) -->
+                    <tr id="body-row" style="display: none;">
                         <td class="email-body">
                             <div class="icon-container">
                                 <div id="icon-circle" class="icon-circle">
@@ -199,6 +202,8 @@
                             </div>
                         </td>
                     </tr>
+
+                    <!-- Footer -->
                     <tr>
                         <td class="email-footer">
                             <p style="margin: 0;">Butuh bantuan? Hubungi <a href="mailto:mikroangkot@gmail.com">Tim Dukungan Kami</a></p>
@@ -216,6 +221,7 @@
             const SUPABASE_ANON_KEY = 'sb_publishable_XcXuyOBPYxVq7ynbp-jw9g_j5qiPDIZ';
             const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+            const bodyRow = document.getElementById('body-row');
             const usernameEl = document.getElementById('username');
             const titleEl = document.getElementById('status-title');
             const detailEl = document.getElementById('status-detail');
@@ -227,7 +233,12 @@
             const iconCircle = document.getElementById('icon-circle');
             const iconSvg = document.getElementById('icon-svg');
 
+            function showMinimalOnly() {
+                bodyRow.style.display = 'none';
+            }
+
             function setSuccessState(user) {
+                bodyRow.style.display = 'table-row';
                 const displayName = user?.user_metadata?.nama || "User Mikroangkot";
                 usernameEl.textContent = displayName;
                 iconCircle.classList.remove('error');
@@ -240,6 +251,7 @@
             }
 
             function setExpiredState(reason) {
+                bodyRow.style.display = 'table-row';
                 iconCircle.classList.add('error');
                 iconSvg.setAttribute('stroke', '#ef4444');
                 iconSvg.innerHTML = '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>';
@@ -257,6 +269,7 @@
 
             try {
                 if (tokenHash && type === 'signup') {
+                    bodyRow.style.display = 'table-row';
                     const { data, error } = await sbClient.auth.verifyOtp({
                         token_hash: tokenHash,
                         type: 'signup'
@@ -279,17 +292,16 @@
                 if (session?.user) {
                     setSuccessState(session.user);
                 } else {
-                    iconCircle.classList.add('error');
-                    iconSvg.setAttribute('stroke', '#f59e0b');
-                    iconSvg.innerHTML = '<line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>';
-                    titleEl.textContent = 'Tautan Tidak Ditemukan';
-                    detailEl.textContent = 'Tidak ada token konfirmasi pada URL ini. Jika link konfirmasi Anda kedaluwarsa, silakan kirim ulang di bawah.';
-                    signinBtn.style.display = 'none';
-                    resendBox.style.display = 'block';
+                    // Tanpa token & tanpa sesi: hanya tampilkan logo, nama, dan footer
+                    showMinimalOnly();
                 }
             } catch (err) {
                 console.error("Info verifikasi:", err.message);
-                setExpiredState(err.message);
+                if (tokenHash) {
+                    setExpiredState(err.message);
+                } else {
+                    showMinimalOnly();
+                }
             }
 
             resendBtn.addEventListener('click', async () => {
