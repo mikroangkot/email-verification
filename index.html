@@ -30,7 +30,6 @@
             align-items: center;
             justify-content: center;
         }
-        /* Styling Utama */
         .email-wrapper {
             width: 100%;
             background-color: #0f172a;
@@ -69,32 +68,35 @@
             color: #6366f1;
         }
         .email-body {
-            padding: 10px;
+            padding: 24px;
             text-align: center;
             color: #cbd5e1;
         }
         .icon-container {
-            margin-bottom: 10px;
+            margin-bottom: 14px;
         }
         .icon-circle {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             width: 70px;
             height: 70px;
             background-color: rgba(99, 102, 241, 0.15);
             border-radius: 50%;
-            text-align: center;
-            line-height: 90px;
+        }
+        .icon-circle.error {
+            background-color: rgba(239, 68, 68, 0.15);
         }
         .email-body h1 {
             color: #f8fafc;
             font-size: 24px;
             margin-top: 0;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
         }
         .email-body p {
             font-size: 16px;
             line-height: 1.6;
-            margin-bottom: 30px;
+            margin-bottom: 24px;
             color: #94a3b8;
         }
         .btn-primary {
@@ -106,11 +108,37 @@
             font-weight: 600;
             font-size: 16px;
             display: inline-block;
+            border: none;
+            cursor: pointer;
             box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
             transition: background-color 0.2s;
         }
         .btn-primary:hover {
             background-color: #4f46e5;
+        }
+        .resend-box {
+            display: none;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #334155;
+        }
+        .resend-input {
+            width: 100%;
+            max-width: 340px;
+            padding: 12px 14px;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-size: 15px;
+            margin-bottom: 12px;
+            box-sizing: border-box;
+        }
+        .resend-feedback {
+            font-size: 14px !important;
+            margin-top: 12px !important;
+            margin-bottom: 0 !important;
+            color: #e2e8f0 !important;
         }
         .email-footer {
             padding: 24px 40px;
@@ -124,7 +152,6 @@
             color: #818cf8;
             text-decoration: none;
         }
-        /* Responsif */
         @media screen and (max-width: 600px) {
             body {
                 align-items: flex-start;
@@ -145,29 +172,33 @@
         <tr>
             <td align="center">
                 <table class="email-content" role="presentation" border="0" cellpadding="0" cellspacing="0">
-                    <!-- Header / Logo -->
                     <tr>
                         <td class="email-header">
-                            <img src="https://cdn.jsdelivr.net/gh/mikroangkot/assets/images/icons/tj.gif" alt="Logo" class="logo-img" class="logo-img" width="170" height="170">
+                            <img src="https://cdn.jsdelivr.net/gh/mikroangkot/assets/images/icons/tj.gif" alt="Logo" class="logo-img" width="170" height="170">
                             <a href="#!" class="logo">MIKRO<span>ANGKOT</span></a>
                         </td>
                     </tr>
-                    <!-- Body Konten -->
                     <tr>
                         <td class="email-body">
                             <div class="icon-container">
-                                <div class="icon-circle">
-                                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                                <div id="icon-circle" class="icon-circle">
+                                    <svg id="icon-svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
                                         <polyline points="20 6 9 17 4 12"></polyline>
                                     </svg>
                                 </div>
                             </div>
-                            <h1>Email Berhasil Dikonfirmasi!</h1>
-                            <p>Hallo, <strong id="username" style="color: #f8fafc;"></strong>...!!!<br>Terima kasih telah memverifikasi alamat email Anda. Akun Anda kini sudah aktif dan siap untuk digunakan.</p>
-                            <a href="#!" class="btn-primary">Silahkan Signin di Aplikasi</a>
+                            <h1 id="status-title">Memverifikasi Email...</h1>
+                            <p id="status-message">Hallo, <strong id="username" style="color: #f8fafc;">User Mikroangkot</strong>...!!!<br><span id="status-detail">Sedang memeriksa tautan konfirmasi Anda.</span></p>
+                            <a href="#!" id="signin-btn" class="btn-primary" style="display: none;">Silahkan Signin di Aplikasi</a>
+
+                            <div id="resend-box" class="resend-box">
+                                <input type="email" id="resend-email" class="resend-input" placeholder="Masukkan alamat email Anda" autocomplete="email">
+                                <br>
+                                <button type="button" id="resend-btn" class="btn-primary">Kirim Ulang Link Konfirmasi</button>
+                                <p id="resend-feedback" class="resend-feedback"></p>
+                            </div>
                         </td>
                     </tr>
-                    <!-- Footer -->
                     <tr>
                         <td class="email-footer">
                             <p style="margin: 0;">Butuh bantuan? Hubungi <a href="mailto:mikroangkot@gmail.com">Tim Dukungan Kami</a></p>
@@ -181,48 +212,111 @@
 
     <script>
         (async function() {
+            const SUPABASE_URL = 'https://oeqvxtzsufqehqhvunqn.supabase.co';
+            const SUPABASE_ANON_KEY = 'sb_publishable_XcXuyOBPYxVq7ynbp-jw9g_j5qiPDIZ';
+            const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
             const usernameEl = document.getElementById('username');
+            const titleEl = document.getElementById('status-title');
+            const detailEl = document.getElementById('status-detail');
+            const signinBtn = document.getElementById('signin-btn');
+            const resendBox = document.getElementById('resend-box');
+            const resendInput = document.getElementById('resend-email');
+            const resendBtn = document.getElementById('resend-btn');
+            const resendFeedback = document.getElementById('resend-feedback');
+            const iconCircle = document.getElementById('icon-circle');
+            const iconSvg = document.getElementById('icon-svg');
+
+            function setSuccessState(user) {
+                const displayName = user?.user_metadata?.nama || "User Mikroangkot";
+                usernameEl.textContent = displayName;
+                iconCircle.classList.remove('error');
+                iconSvg.setAttribute('stroke', '#6366f1');
+                iconSvg.innerHTML = '<polyline points="20 6 9 17 4 12"></polyline>';
+                titleEl.textContent = 'Email Berhasil Dikonfirmasi!';
+                detailEl.textContent = 'Terima kasih telah memverifikasi alamat email Anda. Akun Anda kini sudah aktif dan siap untuk digunakan.';
+                signinBtn.style.display = 'inline-block';
+                resendBox.style.display = 'none';
+            }
+
+            function setExpiredState(reason) {
+                iconCircle.classList.add('error');
+                iconSvg.setAttribute('stroke', '#ef4444');
+                iconSvg.innerHTML = '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>';
+                titleEl.textContent = 'Tautan Konfirmasi Kedaluwarsa';
+                detailEl.textContent = reason
+                    ? `Tautan verifikasi sudah kedaluwarsa atau tidak valid (${reason}). Masukkan email Anda untuk mengirim ulang link konfirmasi.`
+                    : 'Tautan verifikasi sudah kedaluwarsa atau tidak valid. Masukkan email Anda untuk mengirim ulang link konfirmasi.';
+                signinBtn.style.display = 'none';
+                resendBox.style.display = 'block';
+            }
+
             const urlParams = new URLSearchParams(window.location.search);
             const tokenHash = urlParams.get('token_hash');
-            const type = urlParams.get('type') || 'signup';
-
-            function setDisplayName(user) {
-                const displayName = user?.user_metadata?.nama || "User Mikroangkot";
-                if (usernameEl) usernameEl.textContent = displayName;
-            }
+            const type = urlParams.get('type');
 
             try {
-                const SUPABASE_URL = 'https://oeqvxtzsufqehqhvunqn.supabase.co';
-                const SUPABASE_ANON_KEY = 'sb_publishable_XcXuyOBPYxVq7ynbp-jw9g_j5qiPDIZ';
-                const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-                if (tokenHash) {
+                if (tokenHash && type === 'signup') {
                     const { data, error } = await sbClient.auth.verifyOtp({
                         token_hash: tokenHash,
-                        type: type
+                        type: 'signup'
                     });
 
-                    if (!error && data?.user) {
-                        setDisplayName(data.user);
+                    window.history.replaceState({}, document.title, window.location.pathname);
+
+                    if (error || !data?.user) {
+                        setExpiredState(error?.message);
                         return;
                     }
+
+                    setSuccessState(data.user);
+                    return;
                 }
 
+                window.history.replaceState({}, document.title, window.location.pathname);
                 const { data: { session } } = await sbClient.auth.getSession();
-                if (session?.user) {
-                    setDisplayName(session.user);
-                } else if (usernameEl) {
-                    usernameEl.textContent = "User Mikroangkot";
-                }
 
+                if (session?.user) {
+                    setSuccessState(session.user);
+                } else {
+                    iconCircle.classList.add('error');
+                    iconSvg.setAttribute('stroke', '#f59e0b');
+                    iconSvg.innerHTML = '<line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>';
+                    titleEl.textContent = 'Tautan Tidak Ditemukan';
+                    detailEl.textContent = 'Tidak ada token konfirmasi pada URL ini. Jika link konfirmasi Anda kedaluwarsa, silakan kirim ulang di bawah.';
+                    signinBtn.style.display = 'none';
+                    resendBox.style.display = 'block';
+                }
             } catch (err) {
                 console.error("Info verifikasi:", err.message);
-                if (usernameEl) {
-                    usernameEl.textContent = "User Mikroangkot";
-                }
+                setExpiredState(err.message);
             }
+
+            resendBtn.addEventListener('click', async () => {
+                const email = resendInput.value.trim();
+                if (!email) {
+                    resendFeedback.textContent = 'Silakan masukkan alamat email terlebih dahulu.';
+                    return;
+                }
+
+                resendBtn.disabled = true;
+                resendFeedback.textContent = 'Mengirim ulang tautan konfirmasi...';
+
+                const redirectUrl = `${window.location.origin}${window.location.pathname}`;
+                const { error: resendError } = await sbClient.auth.resend({
+                    type: 'signup',
+                    email,
+                    options: {
+                        emailRedirectTo: redirectUrl
+                    }
+                });
+
+                resendBtn.disabled = false;
+                resendFeedback.textContent = resendError
+                    ? `Gagal mengirim ulang: ${resendError.message}`
+                    : 'Tautan konfirmasi baru telah dikirim. Silakan cek kotak masuk atau folder spam Anda.';
+            });
         })();
     </script>
-
 </body>
 </html>
