@@ -113,8 +113,12 @@
             box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
             transition: background-color 0.2s;
         }
-        .btn-primary:hover {
+        .btn-primary:hover:not(:disabled) {
             background-color: #4f46e5;
+        }
+        .btn-primary:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
         }
         .resend-box {
             display: none;
@@ -233,6 +237,10 @@
             const iconCircle = document.getElementById('icon-circle');
             const iconSvg = document.getElementById('icon-svg');
 
+            const RESEND_DEFAULT_TEXT = resendBtn.textContent;
+            const RESEND_COOLDOWN_SECONDS = 60;
+            let cooldownTimerId = null;
+
             function showMinimalOnly() {
                 bodyRow.style.display = 'none';
             }
@@ -261,6 +269,25 @@
                     : 'Tautan verifikasi sudah kedaluwarsa atau tidak valid. Masukkan email Anda untuk mengirim ulang link konfirmasi.';
                 signinBtn.style.display = 'none';
                 resendBox.style.display = 'block';
+            }
+
+            function startResendCooldown(seconds) {
+                clearInterval(cooldownTimerId);
+                let remaining = seconds;
+                resendBtn.disabled = true;
+                resendBtn.textContent = `Kirim Ulang (${remaining}d)`;
+
+                cooldownTimerId = setInterval(() => {
+                    remaining -= 1;
+                    if (remaining <= 0) {
+                        clearInterval(cooldownTimerId);
+                        cooldownTimerId = null;
+                        resendBtn.disabled = false;
+                        resendBtn.textContent = RESEND_DEFAULT_TEXT;
+                        return;
+                    }
+                    resendBtn.textContent = `Kirim Ulang (${remaining}d)`;
+                }, 1000);
             }
 
             const urlParams = new URLSearchParams(window.location.search);
@@ -305,28 +332,59 @@
             }
 
             resendBtn.addEventListener('click', async () => {
+                if (cooldownTimerId !== null) return;
+
                 const email = resendInput.value.trim();
                 if (!email) {
                     resendFeedback.textContent = 'Silakan masukkan alamat email terlebih dahulu.';
                     return;
                 }
 
+                if (!navigator.onLine) {
+                    resendFeedback.textContent = 'Koneksi internet terputus. Periksa jaringan Anda lalu coba lagi.';
+                    return;
+                }
+
                 resendBtn.disabled = true;
+                resendBtn.textContent = 'Mengirim...';
                 resendFeedback.textContent = 'Mengirim ulang tautan konfirmasi...';
 
-                const redirectUrl = `${window.location.origin}${window.location.pathname}`;
-                const { error: resendError } = await sbClient.auth.resend({
-                    type: 'signup',
-                    email,
-                    options: {
-                        emailRedirectTo: redirectUrl
-                    }
-                });
+                try {
+                    const redirectUrl = `${window.location.origin}${window.location.pathname}`;
+                    const { error: resendError } = await sbClient.auth.resend({
+                        type: 'signup',
+                        email,
+                        options: {
+                            emailRedirectTo: redirectUrl
+                        }
+                    });
 
-                resendBtn.disabled = false;
-                resendFeedback.textContent = resendError
-                    ? `Gagal mengirim ulang: ${resendError.message}`
-                    : 'Tautan konfirmasi baru telah dikirim. Silakan cek kotak masuk atau folder spam Anda.';
+                    if (resendError) {
+                        const isNetworkMsg = /fetch|network|failed to fetch|load failed/i.test(resendError.message || '');
+                        resendFeedback.textContent = isNetworkMsg
+                            ? 'Gangguan jaringan saat menghubungi server. Silakan coba beberapa saat lagi.'
+                            : `Gagal mengirim ulang: ${resendError.message}`;
+                        resendBtn.disabled = false;
+                        resendBtn.textContent = RESEND_DEFAULT_TEXT;
+                        return;
+                    }
+
+                    resendFeedback.textContent = 'Tautan konfirmasi baru telah dikirim. Silakan cek kotak masuk atau folder spam Anda.';
+                    startResendCooldown(RESEND_COOLDOWN_SECONDS);
+                } catch (err) {
+                    console.error('Error kirim ulang konfirmasi:', err);
+                    const isNetworkErr =
+                        !navigator.onLine ||
+                        err instanceof TypeError ||
+                        /fetch|network|failed to fetch|load failed/i.test(err?.message || '');
+
+                    resendFeedback.textContent = isNetworkErr
+                        ? 'Gagal terhubung ke jaringan. Pastikan koneksi internet stabil lalu coba lagi.'
+                        : `Terjadi kesalahan tak terduga: ${err?.message || 'Silakan coba lagi.'}`;
+
+                    resendBtn.disabled = false;
+                    resendBtn.textContent = RESEND_DEFAULT_TEXT;
+                }
             });
         })();
     </script>
